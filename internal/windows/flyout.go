@@ -77,7 +77,7 @@ func (w *window) PlaceFlyout(f platform.Flyout, size platform.Size) {
 			mon, _, _ := procMonitorFromPoint.Call(0, monitorDefaultToPrimary)
 			dpi = monitorDPI(mon)
 			r := platform.Centered(platform.Size{Width: int(toPx(size.Width, dpi)), Height: int(toPx(size.Height, dpi))}, rectOf(monitorWorkArea(mon)))
-			procSetWindowPos.Call(w.hwnd, 0, uintptr(r.X), uintptr(r.Y), uintptr(r.Width), uintptr(r.Height), swpNoZOrder|swpNoActivate)
+			w.place(rect{int32(r.X), int32(r.Y), int32(r.X + r.Width), int32(r.Y + r.Height)}, 0)
 			return
 		}
 		mon, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&a)), monitorDefaultToNearest)
@@ -96,10 +96,12 @@ func (w *window) PlaceFlyout(f platform.Flyout, size platform.Size) {
 	px := f
 	px.Gap = int(toPx(f.Gap, dpi))
 	px.Anchor = rectOf(a)
-	search := rect{a.Left, a.Top, max(a.Right, a.Left+1), max(a.Bottom, a.Top+1)}
+	sz := platform.Size{Width: int(toPx(size.Width, dpi)), Height: int(toPx(size.Height, dpi))}
+	pr := px.Probe(px.Anchor, sz)
+	search := rect{int32(pr.X), int32(pr.Y), int32(pr.X + max(pr.Width, 1)), int32(pr.Y + max(pr.Height, 1))}
 	mon, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&search)), monitorDefaultToNearest)
-	r, _, _ := px.Place(px.Anchor, platform.Size{Width: int(toPx(size.Width, dpi)), Height: int(toPx(size.Height, dpi))}, rectOf(monitorWorkArea(mon)))
-	procSetWindowPos.Call(w.hwnd, 0, uintptr(r.X), uintptr(r.Y), uintptr(r.Width), uintptr(r.Height), swpNoZOrder|swpNoActivate)
+	r, _, _ := px.Place(px.Anchor, sz, rectOf(monitorWorkArea(mon)))
+	w.place(rect{int32(r.X), int32(r.Y), int32(r.X + r.Width), int32(r.Y + r.Height)}, 0)
 }
 
 // rectOf returns r as a platform rectangle.

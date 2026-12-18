@@ -72,6 +72,12 @@ type FlyoutOptions struct {
 	// to its other end, if that has room, then slides back into the work
 	// area, then shrinks to fit it.
 	Placement Placement
+	// Exact is for an app that places the flyout itself: its top-left
+	// corner goes on Anchor's, whatever Placement and Gap, and never
+	// flips. A flyout that sticks out of the work area, if only by the
+	// pixel that rounding DIPs costs at some scales, slides back into it
+	// rather than go to the other side of Anchor, its whole size away.
+	Exact bool
 	// Gap is the distance between Anchor and the flyout, in DIPs.
 	Gap int
 	// Width and Height of the flyout in DIPs (default 200x200).
@@ -229,6 +235,7 @@ func (o *FlyoutOptions) platform() (*platform.Flyout, error) {
 		Side:      p.side,
 		Align:     p.align,
 		Gap:       o.Gap,
+		Exact:     o.Exact,
 		Focusable: o.Focusable,
 		Popover:   o.Popover,
 		Radius:    o.CornerRadius,

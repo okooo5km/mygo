@@ -492,7 +492,7 @@ func (w *window) PlaceFlyout(f platform.Flyout, size platform.Size) {
 		anchor.X += c.X
 		anchor.Y += c.Y
 	}
-	r, _, _ := f.Place(anchor, size, platform.WorkAreaFor(anchor, displays))
+	r, _, _ := f.Place(anchor, size, platform.WorkAreaFor(f.Probe(anchor, size), displays))
 	msgSetRectBool(w.win, sel("setFrame:display:"), rectToMac(r), true)
 }
 

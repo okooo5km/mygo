@@ -18,6 +18,10 @@ type Flyout struct {
 	Align Align
 	// Gap is the distance between Anchor and the flyout, in DIPs.
 	Gap int
+	// Exact puts the flyout's top-left corner on Anchor's, whatever Side,
+	// Align and Gap, without flipping it: it only slides and shrinks into
+	// the work area.
+	Exact bool
 	// Focusable makes the flyout take the keyboard as it shows, and close
 	// (WindowHandler.ShouldClose) when the user presses outside it or
 	// another window takes the keyboard. Others never take the keyboard
@@ -87,13 +91,29 @@ func (f *Flyout) Gravities() (anchor, window Gravity, dx, dy int) {
 // then it slides along the edge it would cross, back into the work area;
 // then it shrinks to it. flippedX and flippedY tell whether it flipped.
 func (f *Flyout) Place(anchor Rect, size Size, work Rect) (r Rect, flippedX, flippedY bool) {
-	ra, wa, dx, dy := f.Gravities()
 	r.Width, r.Height = size.Width, size.Height
+	if f.Exact {
+		r.X, r.Width = slideAndResize(work.X, work.Width, anchor.X, r.Width)
+		r.Y, r.Height = slideAndResize(work.Y, work.Height, anchor.Y, r.Height)
+		return r, false, false
+	}
+	ra, wa, dx, dy := f.Gravities()
 	r.X, flippedX = flipPosition(work.X, work.Width, anchor.X, anchor.Width, r.Width, ra.X, wa.X, dx)
 	r.Y, flippedY = flipPosition(work.Y, work.Height, anchor.Y, anchor.Height, r.Height, ra.Y, wa.Y, dy)
 	r.X, r.Width = slideAndResize(work.X, work.Width, r.X, r.Width)
 	r.Y, r.Height = slideAndResize(work.Y, work.Height, r.Y, r.Height)
 	return r, flippedX, flippedY
+}
+
+// Probe returns the rectangle whose display a flyout of the given size goes
+// to, its anchor being at anchor: the anchor, or where the flyout itself
+// goes if it is Exact, whose corner rounding may put a pixel onto the
+// display next to its own.
+func (f *Flyout) Probe(anchor Rect, size Size) Rect {
+	if f.Exact {
+		return Rect{X: anchor.X, Y: anchor.Y, Width: max(size.Width, 1), Height: max(size.Height, 1)}
+	}
+	return anchor
 }
 
 // flipPosition is GDK's maybe_flip_position on one axis.

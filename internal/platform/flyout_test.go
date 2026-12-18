@@ -62,3 +62,33 @@ func TestWorkAreaFor(t *testing.T) {
 		}
 	}
 }
+
+// An Exact flyout goes where its app put it: a pixel over an edge of the
+// work area moves it by that pixel, where any other flips to the other
+// side of its anchor.
+func TestFlyoutExactNeverFlips(t *testing.T) {
+	work := Rect{X: 0, Y: 0, Width: 3840, Height: 2256}
+	size := Size{Width: 696, Height: 948}
+	for _, c := range []struct {
+		anchor Rect
+		x, y   int
+	}{
+		{Rect{X: 300, Y: 1308}, 300, 1308},                      // fits
+		{Rect{X: 300, Y: 1309}, 300, 1308},                      // a pixel below
+		{Rect{X: 3145, Y: 100}, 3144, 100},                      // a pixel right
+		{Rect{X: -1, Y: -1}, 0, 0},                              // a pixel above and left
+		{Rect{X: 300, Y: 1800}, 300, 1308},                      // resized at its old corner
+		{Rect{X: 300, Y: 100, Width: 50, Height: 50}, 300, 100}, // the anchor's corner, not its bottom
+	} {
+		f := Flyout{Anchor: c.anchor, Exact: true, Gap: 9, Side: SideTop}
+		r, fx, fy := f.Place(c.anchor, size, work)
+		if want := (Rect{X: c.x, Y: c.y, Width: size.Width, Height: size.Height}); r != want || fx || fy {
+			t.Errorf("anchor %+v: placed %+v (flipped %v %v), want %+v", c.anchor, r, fx, fy, want)
+		}
+	}
+	f := Flyout{Exact: true}
+	left, right := Display{Bounds: Rect{X: -1000, Width: 1000, Height: 1000}, WorkArea: Rect{X: -1000, Width: 1000, Height: 1000}}, Display{Bounds: Rect{Width: 1000, Height: 1000}, WorkArea: Rect{Width: 1000, Height: 1000}}
+	if got := WorkAreaFor(f.Probe(Rect{X: -1, Y: 10}, Size{Width: 200, Height: 200}), []Display{left, right}); got != right.WorkArea {
+		t.Errorf("a corner a pixel onto the next display goes to %+v", got)
+	}
+}
