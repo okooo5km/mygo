@@ -208,7 +208,8 @@ func checkUpdate(ctx context.Context, src UpdateSource, key, current string, pre
 }
 
 // Install downloads the update, checks that it is signed with the app's
-// key and replaces the app with it; progress, when not nil, is called with
+// key and that the app in it is of the version Check found, and replaces the
+// app with it; progress, when not nil, is called with
 // the bytes downloaded so far. When the update has a delta for the running
 // version, only the delta is downloaded, unless it fails to make the new
 // version: the whole update is downloaded then, and the progress starts
@@ -261,7 +262,9 @@ func installTarget() (string, error) {
 
 // installUpdate installs the version of m in place of target, the app of
 // version current: from its delta for current when there is one, else, or
-// when the delta fails, from its archive, both downloaded with get.
+// when the delta fails, from its archive, both downloaded with get. It
+// installs only an app that is itself of the version m says, and newer than
+// current (update.CheckPackage).
 func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, key, current, target string, progress func(downloaded, total int64)) error {
 	pub, err := update.ParsePublicKey(key)
 	if err != nil {
@@ -279,6 +282,11 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 		}
 	}()
 	unpacked := filepath.Join(work, "app")
+	// The manifest is not signed: the version that counts is the one in the
+	// signed package.
+	check := func() error {
+		return update.CheckPackage(unpacked, runtime.GOOS, filepath.Base(startExe), m.Version, current)
+	}
 	swap := swapFiles
 	if runtime.GOOS == "darwin" {
 		swap = func(dir, target string) error {
@@ -290,6 +298,9 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 
 	if d := m.Delta(current); d != nil {
 		err := applyDelta(ctx, get, *d, pub, m.Version, target, work, unpacked, progress)
+		if err == nil {
+			err = check()
+		}
 		if err == nil {
 			return swap(unpacked, target)
 		}
@@ -316,6 +327,9 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 	err = update.ExtractArchive(f, unpacked)
 	f.Close()
 	if err != nil {
+		return err
+	}
+	if err := check(); err != nil {
 		return err
 	}
 	return swap(unpacked, target)

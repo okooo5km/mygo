@@ -27,11 +27,12 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/internal/update"
+	"github.com/egoist/mygo/internal/update/updatetest"
 	"github.com/egoist/mygo/internal/wait"
 )
 
-// updateServer serves a signed update whose app holds main with content,
-// and with deltaFrom, a delta of it from that version of installedApp.
+// updateServer serves a signed update whose app is of version and holds main
+// with content, and with deltaFrom, a delta of it from that version of installedApp.
 // requests counts the requests of each file.
 func updateServer(t *testing.T, version, content, deltaFrom string) (srv *httptest.Server, key string, m update.Manifest, requests func(string) int) {
 	t.Helper()
@@ -55,9 +56,23 @@ func updateServer(t *testing.T, version, content, deltaFrom string) (srv *httpte
 		t.Fatal(err)
 	}
 	entries := []string{app}
-	if runtime.GOOS != "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
+		if err := os.Mkdir(filepath.Join(src, app, "Contents"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, app, "Contents", "Info.plist"), updatetest.InfoPlist(version), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	case "windows":
+		if err := os.WriteFile(filepath.Join(src, app, "app.exe"), updatetest.Exe("ProductVersion", version, "MyGoIdentifier", "com.example.app"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries[:0], "app.exe")
+		fallthrough
+	default:
 		// Elsewhere the archive holds the files of the app directory.
-		src, entries = filepath.Join(src, app), []string{"code", "main", "resource"}
+		src, entries = filepath.Join(src, app), append(entries, "code", "main", "resource")
 	}
 	var archive bytes.Buffer
 	if err := update.WriteArchive(&archive, src, entries); err != nil {
@@ -203,6 +218,52 @@ func TestUpdater(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(main); string(b) != "v1" {
 		t.Errorf("a refused update changed main to %q", b)
+	}
+}
+
+// The manifest is not signed, and the archives of all versions are signed with
+// one key: a feed that offers an old archive as a new version, or an update
+// that is no newer than the app, changes nothing.
+func TestUpdaterRefusesAnotherVersion(t *testing.T) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		t.Skip("packages say their version on macOS and Windows only")
+	}
+	ctx := context.Background()
+	srv, key, m, _ := updateServer(t, "1.0.0", "old", "")
+	for _, c := range []struct{ says, current, want string }{
+		{"99.0.0", "1.1.9", "holds version 1.0.0 of the app, not 99.0.0"},
+		{"1.0.0", "1.1.9", "not newer than 1.1.9"},
+	} {
+		m := m
+		m.Version = c.says
+		target, main := installedApp(t)
+		err := installUpdate(ctx, httpGet, m, key, c.current, target, nil)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("a feed that calls 1.0.0 %s, for an app of %s: %v, want %q", c.says, c.current, err, c.want)
+		}
+		if pendingUpdate.Load() != nil {
+			t.Fatal("the update was staged")
+		}
+		if b, _ := os.ReadFile(main); string(b) != "v1" {
+			t.Errorf("a refused update changed main to %q", b)
+		}
+		if leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".*")); runtime.GOOS == "darwin" && len(leftovers) > 0 {
+			t.Errorf("left behind: %q", leftovers)
+		}
+	}
+	// The same archive is a good update of an older app.
+	target, main := installedApp(t)
+	quit := runningApp(t)
+	up, err := checkUpdate(ctx, feedSource(srv.URL+"/update.json"), key, "0.9.0", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := installUpdate(ctx, httpGet, up.manifest, key, up.current, target, nil); err != nil {
+		t.Fatal(err)
+	}
+	quit()
+	if b, _ := os.ReadFile(main); string(b) != "old" {
+		t.Errorf("after the update main = %q", b)
 	}
 }
 
