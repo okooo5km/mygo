@@ -58,3 +58,34 @@ func TestTextCoverage(t *testing.T) {
 		t.Error("light thin text takes no boost")
 	}
 }
+
+// TestTextParamsFor checks what corrects each kind of glyph: text by its
+// contrast, subpixel text by its own, thin text with a boost besides, and
+// a shape, of a path or an icon, by nothing, so that its coverage stays
+// the area it covers.
+func TestTextParamsFor(t *testing.T) {
+	p := TextParams{GammaRatios: GammaRatios(1.8), Contrast: 1, SubpixelContrast: 0.5}
+	for _, c := range []struct {
+		name            string
+		g               Glyph
+		contrast, boost float32
+		ratios          [4]float32
+	}{
+		{"text", Glyph{}, 1, 0, p.GammaRatios},
+		{"subpixel text", Glyph{Subpixel: true}, 0.5, 0, p.GammaRatios},
+		{"thin text", Glyph{Thin: true}, 1, ThinBoost, p.GammaRatios},
+		{"shape", Glyph{Shape: true}, 0, 0, [4]float32{}},
+		{"thin shape", Glyph{Shape: true, Thin: true}, 0, 0, [4]float32{}},
+	} {
+		contrast, boost, ratios := p.For(&c.g)
+		if contrast != c.contrast || boost != c.boost || ratios != c.ratios {
+			t.Errorf("%s: %v, %v, %v, want %v, %v, %v", c.name, contrast, boost, ratios, c.contrast, c.boost, c.ratios)
+		}
+	}
+	for _, a := range []float32{0, 0.25, 0.5, 1} {
+		contrast, boost, ratios := p.For(&Glyph{Shape: true})
+		if got := TextCoverage(a, [3]float32{}, contrast, boost, ratios); got != a {
+			t.Errorf("a shape's coverage %v becomes %v", a, got)
+		}
+	}
+}

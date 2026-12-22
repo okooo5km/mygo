@@ -242,6 +242,7 @@ func (r *renderer) transformedGlyphs(op *scene.Op) {
 		}
 		box := scene.Rect{X: float32(math.Round(float64(g.X))), Y: float32(math.Round(float64(g.Y))), W: float32(g.UW), H: float32(g.VH)}
 		shape := newShape(box, [4]float32{})
+		contrast, boost, ratios := r.s.Text.For(&g)
 		x0, y0, x1, y1 := r.pixelBounds(m.Bounds(box))
 		for y := y0; y < y1; y++ {
 			for x := x0; x < x1; x++ {
@@ -264,15 +265,10 @@ func (r *renderer) transformedGlyphs(op *scene.Op) {
 					blend(p, a, cov)
 					continue
 				}
-				contrast, boost := r.s.Text.Contrast, float32(0)
-				if g.Thin {
-					boost = scene.ThinBoost
-				}
 				if g.Subpixel {
 					a[0] = (a[0] + a[1] + a[2]) / 3
-					contrast = r.s.Text.SubpixelContrast
 				}
-				coverage := scene.TextCoverage(a[0], unpremul(tint), contrast, boost, r.s.Text.GammaRatios)
+				coverage := scene.TextCoverage(a[0], unpremul(tint), contrast, boost, ratios)
 				blend(p, tint, cov*coverage)
 			}
 		}

@@ -119,7 +119,7 @@ type EffectOp struct {
 	// Glyphs, unless empty, are the mask glyphs Scene.Glyphs[Glyphs[0]:
 	// Glyphs[1]] that a shader's effect paints instead of the rounded
 	// rectangle: the shapes of text, paths and icons, which it fills, each
-	// pixel's color times the glyph's coverage, corrected as text's is
+	// pixel's color times the glyph's coverage, text's corrected
 	// (TextCoverage) for the color the shader returns. Rect then holds
 	// them, and Origin is the point its shader's positions start from, the
 	// top left corner of the box it fills.

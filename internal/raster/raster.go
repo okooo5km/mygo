@@ -1522,14 +1522,8 @@ func (r *renderer) glyphs(op *scene.Op) {
 		}
 		tint := g.Color.Premul(1)
 		alpha := float32(g.Color.A) / 255
-		contrast, boost := text.Contrast, float32(0)
-		if g.Subpixel {
-			contrast = text.SubpixelContrast
-		}
-		if g.Thin {
-			boost = scene.ThinBoost
-		}
-		correct := contrast != 0 || boost != 0 || text.GammaRatios != [4]float32{}
+		contrast, boost, ratios := text.For(&g)
+		correct := contrast != 0 || boost != 0 || ratios != [4]float32{}
 		if !g.Colored && !g.Subpixel && pt == nil && !correct && g.Color.A == 255 {
 			r.maskOpaque(atlas, g, gx, gy, image.Rect(x0, y0, x1, y1))
 			continue
@@ -1563,7 +1557,7 @@ func (r *renderer) glyphs(op *scene.Op) {
 					c := unpremul(tint)
 					a := [3]float32{float32(s[0]) / 255, float32(s[1]) / 255, float32(s[2]) / 255}
 					if correct {
-						a = scene.SubpixelCoverage(a, c, contrast, boost, text.GammaRatios)
+						a = scene.SubpixelCoverage(a, c, contrast, boost, ratios)
 					}
 					blendSubpixel(p, c, a, tint[3]*cov)
 				default:
@@ -1576,7 +1570,7 @@ func (r *renderer) glyphs(op *scene.Op) {
 					}
 					a := float32(m) / 255
 					if correct {
-						a = scene.TextCoverage(a, unpremul(tint), contrast, boost, text.GammaRatios)
+						a = scene.TextCoverage(a, unpremul(tint), contrast, boost, ratios)
 					}
 					blend(p, tint, cov*a)
 				}

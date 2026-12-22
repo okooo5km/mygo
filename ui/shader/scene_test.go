@@ -217,6 +217,36 @@ func maskedScene(s *Shader) *scene.Scene {
 	return sc
 }
 
+// maskedShapes returns maskedScene's with glyphs that are shapes, as paths
+// and icons a shader fills, and, plain, the same of text in a frame that
+// corrects none: both draw the same pixels.
+func maskedShapes(s *Shader) (shapes, plain *scene.Scene) {
+	shapes, plain = maskedScene(s), maskedScene(s)
+	for i := range shapes.Glyphs {
+		shapes.Glyphs[i].Shape = true
+	}
+	plain.Text = scene.TextParams{}
+	return shapes, plain
+}
+
+// TestMaskedShapesBlendByArea checks that the CPU fills paths and icons
+// with a shader by the area they cover, where it corrects text's coverage.
+func TestMaskedShapesBlendByArea(t *testing.T) {
+	draw := func(sc *scene.Scene) []byte {
+		dst := raster.NewImage(sc.Width, sc.Height)
+		raster.Render(dst, sc)
+		return dst.Pix
+	}
+	s := MustCompile(maskedSource)
+	shapes, plain := maskedShapes(s)
+	if !bytes.Equal(draw(shapes), draw(plain)) {
+		t.Error("shapes are corrected as text is")
+	}
+	if bytes.Equal(draw(maskedScene(s)), draw(plain)) {
+		t.Error("text is not corrected: the scene shows nothing")
+	}
+}
+
 // maskedSource colors by position, across the box it fills.
 const maskedSource = `package main
 

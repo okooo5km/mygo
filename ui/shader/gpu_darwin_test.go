@@ -3,6 +3,7 @@
 package shader
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/egoist/mygo/internal/gpu/gputest"
@@ -50,6 +51,24 @@ func TestMetalMasked(t *testing.T) {
 		t.Skip("no Metal:", err)
 	}
 	gputest.Compare(t, "ui-shader-metal-masked", pix, sc.Width*4, sc)
+}
+
+// TestMetalMaskedShapes checks that Metal fills paths and icons with a
+// shader by the area they cover, whatever text is corrected with.
+func TestMetalMaskedShapes(t *testing.T) {
+	shapes, plain := maskedShapes(MustCompile(maskedSource))
+	got, err := metal.RenderOffscreen(shapes)
+	if err != nil {
+		t.Skip("no Metal:", err)
+	}
+	want, err := metal.RenderOffscreen(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Error("shapes are corrected as text is")
+	}
+	gputest.Compare(t, "ui-shader-metal-masked-shapes", got, shapes.Width*4, shapes)
 }
 
 // TestMetalEffect checks that Metal draws an effect's shader from its

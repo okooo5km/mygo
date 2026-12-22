@@ -274,11 +274,16 @@ type Glyph struct {
 	// take half more contrast whatever their color (see TextCoverage), as
 	// Direct2D gives them.
 	Thin bool
+	// Shape glyphs are the masks of paths and icons, not of text: they
+	// blend by the area they cover, without TextParams' correction (see
+	// TextParams.For).
+	Shape bool
 }
 
 // TextParams corrects the coverage of mask and subpixel glyphs for the
 // gamma and contrast text is blended with, as Direct2D does; the zero
-// value leaves it as it is.
+// value leaves it as it is. Glyphs that are shapes (Glyph.Shape) take none
+// of it.
 type TextParams struct {
 	// GammaRatios are Direct2D's alpha correction of a gamma (see
 	// GammaRatios).
@@ -287,6 +292,24 @@ type TextParams struct {
 	// that of subpixel glyphs, the more the darker their color: DirectWrite's
 	// grayscale enhanced contrast and enhanced contrast.
 	Contrast, SubpixelContrast float32
+}
+
+// For returns what corrects the coverage of g (TextCoverage, or
+// SubpixelCoverage for a subpixel glyph): its contrast, its boost and the
+// ratios of its gamma, all zero for a shape, whose edges are the color by
+// the area it covers, as Direct2D draws geometry.
+func (t *TextParams) For(g *Glyph) (contrast, boost float32, ratios [4]float32) {
+	if g.Shape {
+		return 0, 0, [4]float32{}
+	}
+	contrast = t.Contrast
+	if g.Subpixel {
+		contrast = t.SubpixelContrast
+	}
+	if g.Thin {
+		boost = ThinBoost
+	}
+	return contrast, boost, t.GammaRatios
 }
 
 // GammaRatios returns Direct2D's alpha correction ratios for text blended
@@ -367,7 +390,7 @@ type Scene struct {
 	// Op.Wide), and those of the parameters of effects, which no op points
 	// at. Without any, the scene draws the same on every renderer.
 	Wide []WideColors
-	// Text corrects the coverage of mask and subpixel glyphs.
+	// Text corrects the coverage of mask and subpixel glyphs of text.
 	Text TextParams
 	// MaskAtlas holds coverage masks (one byte per pixel), ColorAtlas
 	// premultiplied RGBA bitmaps such as emoji, and the coverage of

@@ -244,7 +244,7 @@ func (r *renderer) effect(op *scene.Op, px scene.EffectPixels, b *scene.Backdrop
 
 // maskedEffect draws a shader's effect filling mask glyphs (fx.Glyphs) with
 // px, as glyphs draws mask glyphs: each pixel the shader's color times the
-// glyph's coverage, corrected for that color.
+// glyph's coverage, text's corrected for that color.
 func (r *renderer) maskedEffect(op *scene.Op, fx *scene.EffectOp, px scene.EffectPixels) {
 	atlas := r.s.MaskAtlas
 	if atlas == nil {
@@ -256,10 +256,7 @@ func (r *renderer) maskedEffect(op *scene.Op, fx *scene.EffectOp, px scene.Effec
 		if g.Colored || g.Subpixel {
 			continue
 		}
-		boost := float32(0)
-		if g.Thin {
-			boost = scene.ThinBoost
-		}
+		contrast, boost, ratios := text.For(&g)
 		box := scene.Rect{X: float32(math.Round(float64(g.X))), Y: float32(math.Round(float64(g.Y))), W: float32(g.UW), H: float32(g.VH)}
 		m := op.Transform.Mul(g.Transform)
 		if !m.Set {
@@ -282,7 +279,7 @@ func (r *renderer) maskedEffect(op *scene.Op, fx *scene.EffectOp, px scene.Effec
 						}
 					}
 					c := px.Color(float32(x)+0.5, float32(y)+0.5, nil)
-					a := scene.TextCoverage(float32(mk)/255, unpremul(c), text.Contrast, boost, text.GammaRatios)
+					a := scene.TextCoverage(float32(mk)/255, unpremul(c), contrast, boost, ratios)
 					blend(row[4*x:4*x+4], c, cov*a)
 				}
 			}
@@ -304,7 +301,7 @@ func (r *renderer) maskedEffect(op *scene.Op, fx *scene.EffectOp, px scene.Effec
 				lx, ly := inv.Point(wx, wy)
 				s := atlasSample(atlas, float32(g.U)+lx-box.X, float32(g.V)+ly-box.Y, int(g.U), int(g.V), int(g.UW), int(g.VH))
 				c := px.Color(lx, ly, nil)
-				a := scene.TextCoverage(s[0], unpremul(c), text.Contrast, boost, text.GammaRatios)
+				a := scene.TextCoverage(s[0], unpremul(c), contrast, boost, ratios)
 				blend(r.dst.Pix[y*r.dst.Stride+4*x:][:4], c, cov*a)
 			}
 		}

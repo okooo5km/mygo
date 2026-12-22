@@ -1,6 +1,7 @@
 package shader
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/egoist/mygo/internal/gpu/d3d11"
@@ -51,6 +52,24 @@ func TestDirect3DMasked(t *testing.T) {
 		t.Skip("no Direct3D:", err)
 	}
 	gputest.Compare(t, "ui-shader-d3d11-masked", pix, stride, sc)
+}
+
+// TestDirect3DMaskedShapes checks that Direct3D fills paths and icons with
+// a shader by the area they cover, whatever text is corrected with.
+func TestDirect3DMaskedShapes(t *testing.T) {
+	shapes, plain := maskedShapes(MustCompile(maskedSource))
+	got, stride, err := d3d11.RenderOffscreen(shapes)
+	if err != nil {
+		t.Skip("no Direct3D:", err)
+	}
+	want, _, err := d3d11.RenderOffscreen(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Error("shapes are corrected as text is")
+	}
+	gputest.Compare(t, "ui-shader-d3d11-masked-shapes", got, stride, shapes)
 }
 
 // TestDirect3DEffect checks that Direct3D draws an effect's shader from

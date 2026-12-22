@@ -657,7 +657,7 @@ func (p *Painter) drawPathPaint(f *flatPath, width float32, c Color, g *LinearGr
 	}
 	start := int32(len(p.s.Glyphs))
 	c = c.Alpha(p.opacity)
-	tint := scene.Glyph{Color: c.scene(), Wide: p.glyphWide(c)}
+	tint := scene.Glyph{Color: c.scene(), Wide: p.glyphWide(c), Shape: true}
 	op := scene.Op{Kind: scene.OpGlyphs}
 	if g != nil || cg != nil {
 		// The gradient spans the path's bounds, and half a stroke's width
